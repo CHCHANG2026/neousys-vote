@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>即時匿名投票系統</title>
+    <!-- 引入 Tailwind CSS 用來快速套用漂亮的美編樣式 -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        /* 讓柱狀圖增加時有平滑的動畫效果 */
+        .bar-transition { transition: width 0.5s ease-out; }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen py-10 px-4">
+
+    <div class="max-w-2xl mx-auto bg-white rounded-2xl shadow-xl p-6 md:p-8">
+        <!-- 標題區 -->
+        <div class="text-center mb-8">
+            <h1 class="text-2xl font-bold text-slate-800 mb-2">📊 即時匿名投票小工具</h1>
+            <p class="text-sm text-slate-500">掃描 QR Code 即可投票，系統將自動隱藏落後者的姓名</p>
+        </div>
+
+        <!-- 主要互動區域：分成左邊投票控制、右邊/下方看結果 -->
+        <div class="grid grid-cols-1 gap-8">
+            
+            <!-- 投票操作面板 -->
+            <div>
+                <h2 class="text-lg font-semibold text-slate-700 mb-4 border-b pb-2">🗳️ 人員名單 (請點擊按鈕模擬投票)</h2>
+                <div id="vote-panel" class="space-y-3">
+                    <!-- 這裡的內容等等會用 JavaScript 自動產生 -->
+                    <p class="text-slate-400 italic">載入中...</p>
+                </div>
+            </div>
+
+            <hr class="border-slate-200">
+
+            <!-- 柱狀圖即時結果 -->
+            <div>
+                <h2 class="text-lg font-semibold text-slate-700 mb-4 border-b pb-2">📈 即時戰況 (僅解鎖最高票)</h2>
+                <div id="chart-panel" class="space-y-4">
+                    <!-- 這裡的內容等等會用 JavaScript 自動產生 -->
+                    <p class="text-slate-400 italic">載入中...</p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 這裡預留給等一下 Step 3 的 JavaScript 腳本 -->
+    <script>
+        // 1. 初始的人員名單與票數資料 (您可以自由修改名字與初始票數)
+        let candidates = [
+            { id: 1, name: "張小明", votes: 5 },
+            { id: 2, name: "李大華", votes: 8 },
+            { id: 3, name: "王五郎", votes: 3 },
+            { id: 4, name: "陳小雲", votes: 12 },
+            { id: 5, name: "趙七哥", votes: 6 }
+        ];
+
+        // 2. 主渲染函式：負責把資料畫到畫面上
+        function render() {
+            const panel = document.getElementById('vote-panel');
+            const chart = document.getElementById('chart-panel');
+            
+            // 找出目前的最高票數是多少
+            const maxVotes = Math.max(...candidates.map(c => c.votes));
+            // 算出總票數（用來計算柱狀圖百分比）
+            const totalVotes = candidates.reduce((sum, c) => sum + c.votes, 0);
+
+            // 清空原本的「載入中...」
+            panel.innerHTML = '';
+            chart.innerHTML = '';
+
+            // 開始跑迴圈，產生投票按鈕與柱狀圖
+            candidates.forEach(candidate => {
+                
+                // 【核心邏輯】判斷此人是不是最高票（且最高票必須大於 0）
+                const isWinner = maxVotes > 0 && candidate.votes === maxVotes;
+                
+                // 如果是第一名就顯示真名，否則一律顯示「神祕候選人」
+                const displayName = isWinner ? `👑 ${candidate.name}` : "👤 神祕候選人";
+
+                // --- A. 產生左側的投票按鈕面版 ---
+                const voteRow = document.createElement('div');
+                voteRow.className = "flex items-center justify-between bg-slate-50 p-3 rounded-xl border border-slate-200";
+                voteRow.innerHTML = `
+                    <span class="font-medium text-slate-700">${candidate.name}</span>
+                    <div class="flex gap-2">
+                        <button onclick="changeVote(${candidate.id}, -1)" class="px-3 py-1 bg-white hover:bg-red-50 text-red-500 border border-slate-200 rounded-lg text-sm font-medium shadow-xs transition-colors cursor-pointer">-1 票</button>
+                        <button onclick="changeVote(${candidate.id}, 1)" class="px-4 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium shadow-sm transition-colors cursor-pointer">+1 票</button>
+                    </div>
+                `;
+                panel.appendChild(voteRow);
+
+                // --- B. 產生右側/下方的即時柱狀圖 ---
+                // 計算柱狀圖長度百分比 (如果總票數是 0，寬度就給 0%)
+                const widthPercent = totalVotes > 0 ? (candidate.votes / totalVotes) * 100 : 0;
+                
+                const chartRow = document.createElement('div');
+                chartRow.className = "space-y-1";
+                chartRow.innerHTML = `
+                    <div class="flex justify-between text-sm">
+                        <span class="font-medium ${isWinner ? 'text-amber-600 font-bold' : 'text-slate-500'}">${displayName}</span>
+                        <span class="text-slate-600 font-semibold">${candidate.votes} 票</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-4 overflow-hidden">
+                        <div class="bar-transition h-full rounded-full ${isWinner ? 'bg-amber-500' : 'bg-blue-500'}" style="width: ${widthPercent}%"></div>
+                    </div>
+                `;
+                chart.appendChild(chartRow);
+            });
+        }
+
+        // 3. 按鈕點擊事件：修改票數並重新渲染畫面
+        function changeVote(id, amount) {
+            const candidate = candidates.find(c => c.id === id);
+            if (candidate) {
+                candidate.votes += amount;
+                // 防呆：票數最低只能是 0 票，不能變負數
+                if (candidate.votes < 0) candidate.votes = 0;
+                
+                // 資料改變了，重新呼叫 render() 刷新網頁畫面
+                render();
+            }
+        }
+
+        // 4. 網頁第一次打開時，先執行一次渲染
+        render();
+    </script>
+</body>
+</html>
